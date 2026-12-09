@@ -1,10 +1,10 @@
 {
   "name": "ems-island",
   "productName": "EMS Island",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Vertical dynamic island for EMS attendance, docked to a screen edge",
   "author": "Faizan Ali <faizan.ali@bitandbytes.net>",
-  "homepage": "https://github.com/faizanali1106/ems-island-app",
+  "homepage": "https://github.com/faizanali1106/ems-island",
   "license": "UNLICENSED",
   "main": "src/main.js",
   "desktopName": "ems-island.desktop",

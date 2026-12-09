@@ -1,30 +1,48 @@
 name: Release
 
-# Builds the Linux, macOS and Windows apps, then publishes them.
-# Runs when a version tag is pushed (git tag v0.1.1 && git push origin v0.1.1),
-# or by hand from the Actions tab (build only, nothing is published).
+# Builds the Linux and Windows installers and attaches them to a GitHub release.
+# Runs when a version tag is pushed (git tag v0.1.2 && git push origin v0.1.2).
 #
-# The source stays in this private repository. The installers and the public
-# download page (the download-page/ folder) go to a separate public repository,
-# which only ever receives that folder and the built files.
+# It can also be started by hand from the Actions tab: that only builds (the
+# installers are kept with the run, nothing is released), and "Also build macOS"
+# adds the macOS job, which has not worked yet. See README, "macOS: help wanted".
 on:
   push:
     tags:
       - 'v*'
   workflow_dispatch:
-
-env:
-  PUBLIC_REPO: faizanali1106/ems-island-app
+    inputs:
+      include_macos:
+        description: Also build macOS
+        type: boolean
+        default: false
 
 jobs:
+  release:
+    name: Create the release
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "EMS Island $TAG" --notes-file .github/release-notes.md --latest
+
   build:
+    # Still builds when started by hand, where the release job is skipped.
+    needs: release
+    if: ${{ !cancelled() && (needs.release.result == 'success' || needs.release.result == 'skipped') }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ fromJSON(inputs.include_macos && '["ubuntu-latest","windows-latest","macos-15"]' || '["ubuntu-latest","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     permissions:
-      contents: read
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -35,12 +53,12 @@ jobs:
 
       - run: npm ci
 
-      # No paid signing certificates: Windows is unsigned and macOS gets an
+      # No paid signing certificates: Windows is unsigned and macOS would get an
       # ad-hoc signature (package.json, build.mac).
       - name: Build
         run: npx electron-builder --publish never
 
-      - name: Keep the installers
+      - name: Keep the installers with this run
         uses: actions/upload-artifact@v4
         with:
           name: installers-${{ matrix.os }}
@@ -51,57 +69,15 @@ jobs:
             dist/*.dmg
             dist/*.exe
 
-  publish:
-    # Publishes whatever was built, even if one system failed.
-    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') }}
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    env:
-      TAG: ${{ github.ref_name }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/download-artifact@v4
-        with:
-          path: installers
-          pattern: installers-*
-          merge-multiple: true
-
-      - run: ls -la installers
-
-      - name: Release in this private repository
+      # Each system attaches its own files as soon as it has built them.
+      - name: Attach the installers to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
         run: |
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "EMS Island $TAG" --notes-file .github/release-notes.md
-          gh release upload "$TAG" installers/* --clobber
-
-      - name: Publish the download page and installers to the public repository
-        env:
-          # A fine-grained token with "Contents: read and write" on PUBLIC_REPO only.
-          DOWNLOADS_TOKEN: ${{ secrets.DOWNLOADS_TOKEN }}
-        run: |
-          if [ -z "$DOWNLOADS_TOKEN" ]; then
-            echo "::warning::The DOWNLOADS_TOKEN secret is not set, so nothing was published to $PUBLIC_REPO."
-            exit 0
-          fi
-
-          # 1. The page: replace the public repository's files with download-page/.
-          git clone "https://x-access-token:${DOWNLOADS_TOKEN}@github.com/${PUBLIC_REPO}.git" public
-          cd public
-          git checkout -B main
-          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-          cp -R ../download-page/. .
-          git add -A
-          if ! git diff --cached --quiet; then
-            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Download page for $TAG"
-            git push origin main
-          fi
-          cd ..
-
-          # 2. The installers: a release there, which the page's buttons link to.
-          export GH_TOKEN="$DOWNLOADS_TOKEN"
-          gh release view "$TAG" --repo "$PUBLIC_REPO" >/dev/null 2>&1 || gh release create "$TAG" --repo "$PUBLIC_REPO" --target main --title "EMS Island $TAG" --notes-file .github/release-notes.md --latest
-          gh release upload "$TAG" --repo "$PUBLIC_REPO" installers/* --clobber
+          shopt -s nullglob
+          files=(dist/*.AppImage dist/*.deb dist/*.dmg dist/*.exe)
+          ls -la "${files[@]}"
+          gh release upload "$TAG" "${files[@]}" --clobber
