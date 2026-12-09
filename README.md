@@ -11,15 +11,15 @@ _Screenshots use the built-in demo data._
 
 ## Download
 
-Get the file for your system from the [latest release](https://github.com/faizanali1106/ems-island/releases/latest). The repository is private, so you need to be signed in to GitHub with access to it.
+The public download page, with a button per system, is **https://github.com/faizanali1106/ems-island-app**. That repository holds only the page and the installers; the source stays here.
 
-| System | File | Install |
-| --- | --- | --- |
-| Linux (Ubuntu, Debian) | `EMS-Island-<version>-linux-amd64.deb` | `sudo apt install ./EMS-Island-*-linux-amd64.deb` |
-| Linux (any distro) | `EMS-Island-<version>-linux-x86_64.AppImage` | `chmod +x EMS-Island-*.AppImage`, then run it. Needs FUSE 2 (`sudo apt install libfuse2` on Ubuntu) |
-| macOS, Apple Silicon | `EMS-Island-<version>-mac-arm64.dmg` | Open the file, drag the app to Applications |
-| macOS, Intel | `EMS-Island-<version>-mac-x64.dmg` | Open the file, drag the app to Applications |
-| Windows | `EMS-Island-<version>-win-x64.exe` | Run the installer |
+| System | File |
+| --- | --- |
+| Windows | `EMS-Island-win-x64.exe` |
+| macOS, Apple Silicon | `EMS-Island-mac-arm64.dmg` |
+| macOS, Intel | `EMS-Island-mac-x64.dmg` |
+| Linux (Ubuntu, Debian) | `EMS-Island-linux-amd64.deb` |
+| Linux (any distro) | `EMS-Island-linux-x86_64.AppImage` (needs FUSE 2: `sudo apt install libfuse2` on Ubuntu) |
 
 > Only the Linux build has been run so far: the packaged app that goes into the `.deb`, on Ubuntu with GNOME on Wayland. The AppImage, macOS and Windows builds come out of the same code and the release workflow, but nobody has tried them on a real machine yet.
 
@@ -120,11 +120,24 @@ This builds for the system you are on and puts the files in `dist/`. A macOS bui
 
 ### Publishing a release
 
-The workflow in `.github/workflows/release.yml` builds all three systems on GitHub and attaches the files to a release. It runs when a version tag is pushed:
+The workflow in `.github/workflows/release.yml` builds all three systems on GitHub when a version tag is pushed. It then:
+
+1. attaches the installers to a release in this private repository, and
+2. copies the `download-page/` folder (the public README and its images) and the installers to the public repository `faizanali1106/ems-island-app`.
+
+Nothing else from this repository is copied there.
+
+One-time setup for step 2:
+
+1. Create the public repository `ems-island-app` (empty).
+2. Create a fine-grained personal access token limited to that repository, with **Contents: Read and write**.
+3. In this repository: Settings → Secrets and variables → Actions → New repository secret, named `DOWNLOADS_TOKEN`, with the token as its value.
+
+To release, set `version` in `package.json`, commit, then tag and push:
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.1.1
+git push origin main v0.1.1
 ```
 
-Keep the tag in step with `version` in `package.json`, because the file names use that version.
+The installer file names carry no version, so the buttons on the public page always fetch the newest release. The text of the release page comes from `.github/release-notes.md`.

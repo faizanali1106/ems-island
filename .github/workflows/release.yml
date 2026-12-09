@@ -1,16 +1,20 @@
 name: Release
 
-# Builds the Linux, macOS and Windows apps and attaches them to a GitHub release.
-# Runs when a version tag is pushed (git tag v0.1.0 && git push origin v0.1.0),
-# or by hand from the Actions tab.
+# Builds the Linux, macOS and Windows apps, then publishes them.
+# Runs when a version tag is pushed (git tag v0.1.1 && git push origin v0.1.1),
+# or by hand from the Actions tab (build only, nothing is published).
+#
+# The source stays in this private repository. The installers and the public
+# download page (the download-page/ folder) go to a separate public repository,
+# which only ever receives that folder and the built files.
 on:
   push:
     tags:
       - 'v*'
   workflow_dispatch:
 
-permissions:
-  contents: write
+env:
+  PUBLIC_REPO: faizanali1106/ems-island-app
 
 jobs:
   build:
@@ -19,6 +23,8 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
 
@@ -30,14 +36,14 @@ jobs:
       - run: npm ci
 
       # No paid signing certificates: Windows is unsigned and macOS gets an
-      # ad-hoc signature (package.json, build.mac). See README, "First launch".
+      # ad-hoc signature (package.json, build.mac).
       - name: Build
         run: npx electron-builder --publish never
 
-      - name: Keep the installers as a build artifact
+      - name: Keep the installers
         uses: actions/upload-artifact@v4
         with:
-          name: ems-island-${{ matrix.os }}
+          name: installers-${{ matrix.os }}
           if-no-files-found: error
           path: |
             dist/*.AppImage
@@ -45,13 +51,57 @@ jobs:
             dist/*.dmg
             dist/*.exe
 
-      - name: Attach to the release
-        if: startsWith(github.ref, 'refs/tags/')
-        shell: bash
+  publish:
+    # Publishes whatever was built, even if one system failed.
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') }}
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+          pattern: installers-*
+          merge-multiple: true
+
+      - run: ls -la installers
+
+      - name: Release in this private repository
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
         run: |
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "EMS Island $TAG" --notes "Downloads for Linux, macOS and Windows. See the README for first-launch notes." || true
-          shopt -s nullglob
-          gh release upload "$TAG" dist/*.AppImage dist/*.deb dist/*.dmg dist/*.exe --clobber
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "EMS Island $TAG" --notes-file .github/release-notes.md
+          gh release upload "$TAG" installers/* --clobber
+
+      - name: Publish the download page and installers to the public repository
+        env:
+          # A fine-grained token with "Contents: read and write" on PUBLIC_REPO only.
+          DOWNLOADS_TOKEN: ${{ secrets.DOWNLOADS_TOKEN }}
+        run: |
+          if [ -z "$DOWNLOADS_TOKEN" ]; then
+            echo "::warning::The DOWNLOADS_TOKEN secret is not set, so nothing was published to $PUBLIC_REPO."
+            exit 0
+          fi
+
+          # 1. The page: replace the public repository's files with download-page/.
+          git clone "https://x-access-token:${DOWNLOADS_TOKEN}@github.com/${PUBLIC_REPO}.git" public
+          cd public
+          git checkout -B main
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -R ../download-page/. .
+          git add -A
+          if ! git diff --cached --quiet; then
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Download page for $TAG"
+            git push origin main
+          fi
+          cd ..
+
+          # 2. The installers: a release there, which the page's buttons link to.
+          export GH_TOKEN="$DOWNLOADS_TOKEN"
+          gh release view "$TAG" --repo "$PUBLIC_REPO" >/dev/null 2>&1 || gh release create "$TAG" --repo "$PUBLIC_REPO" --target main --title "EMS Island $TAG" --notes-file .github/release-notes.md --latest
+          gh release upload "$TAG" --repo "$PUBLIC_REPO" installers/* --clobber
