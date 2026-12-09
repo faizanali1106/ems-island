@@ -1,0 +1,74 @@
+{
+  "name": "ems-island",
+  "productName": "EMS Island",
+  "version": "0.1.0",
+  "description": "Vertical dynamic island for EMS attendance, docked to a screen edge",
+  "author": "Faizan Ali <faizan.ali@bitandbytes.net>",
+  "homepage": "https://github.com/faizanali1106/ems-island",
+  "license": "UNLICENSED",
+  "main": "src/main.js",
+  "desktopName": "ems-island.desktop",
+  "private": true,
+  "scripts": {
+    "start": "electron . --ozone-platform=x11",
+    "start:mock": "EMS_ISLAND_SOURCE=mock electron . --ozone-platform=x11",
+    "icon": "node scripts/make-icon.js",
+    "dist": "electron-builder --publish never",
+    "dist:linux": "electron-builder --linux --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.6.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "net.bitandbytes.emsisland",
+    "productName": "EMS Island",
+    "artifactName": "EMS-Island-${version}-${os}-${arch}.${ext}",
+    "files": [
+      "src/**/*"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Utility",
+      "executableName": "ems-island",
+      "executableArgs": [
+        "--ozone-platform=x11"
+      ],
+      "syncDesktopName": true
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "LSUIElement": true
+      }
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    }
+  }
+}

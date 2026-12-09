@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'" />
+    <title>EMS Island settings</title>
+    <link rel="stylesheet" href="settings.css" />
+  </head>
+  <body>
+    <main>
+      <h1>EMS Island</h1>
+
+      <section>
+        <div class="row">
+          <span class="label">Screen edge</span>
+          <div class="seg" data-key="edge">
+            <button type="button" data-value="left">Left</button>
+            <button type="button" data-value="right">Right</button>
+          </div>
+        </div>
+        <div class="row">
+          <label class="label" for="display">Screen</label>
+          <select id="display"></select>
+        </div>
+        <div class="row stack">
+          <label class="label" for="position">Position along the edge <output id="positionOut"></output></label>
+          <input id="position" type="range" min="0" max="100" step="1" />
+          <div class="ends"><span>Top</span><span>Bottom</span></div>
+        </div>
+        <div class="row stack">
+          <label class="label" for="opacity">Opacity when collapsed <output id="opacityOut"></output></label>
+          <input id="opacity" type="range" min="30" max="100" step="1" />
+        </div>
+      </section>
+
+      <section>
+        <div class="row">
+          <span class="label">Expand on</span>
+          <div class="seg" data-key="expandOn">
+            <button type="button" data-value="hover">Hover</button>
+            <button type="button" data-value="click">Click</button>
+          </div>
+        </div>
+        <div class="row">
+          <label class="label" for="startOnLogin">Start on login</label>
+          <input id="startOnLogin" type="checkbox" class="switch" />
+        </div>
+        <div class="row">
+          <label class="label" for="visible">Show island</label>
+          <input id="visible" type="checkbox" class="switch" />
+        </div>
+      </section>
+
+      <section>
+        <div class="row">
+          <span class="label">Data</span>
+          <div class="seg" data-key="source">
+            <button type="button" data-value="live">Live EMS</button>
+            <button type="button" data-value="mock">Demo</button>
+          </div>
+        </div>
+        <p class="hint" id="sourceHint">Demo data never contacts the EMS.</p>
+      </section>
+    </main>
+    <script src="settings.js"></script>
+  </body>
+</html>

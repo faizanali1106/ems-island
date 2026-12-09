@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'" />
+    <title>EMS Island</title>
+    <link rel="stylesheet" href="island.css" />
+  </head>
+  <body>
+    <div id="island" class="island state-loading">
+      <div class="pill" id="pill" aria-hidden="true">
+        <span class="dot"></span>
+        <span class="track"><span class="fill" id="pillFill"></span></span>
+        <span class="pill-hours" id="pillHours">–</span>
+      </div>
+
+      <div class="panel" id="panel">
+        <div class="head">
+          <span class="dot"></span>
+          <span class="badge" id="badge">Loading…</span>
+          <span class="tag" id="demoTag" hidden>Demo</span>
+          <span class="spacer"></span>
+          <button class="icon" id="btnDashboard" title="Open EMS dashboard" aria-label="Open EMS dashboard">
+            <svg viewBox="0 0 16 16" width="14" height="14"><path d="M6 3h7v7M13 3 4 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </button>
+          <button class="icon" id="btnSettings" title="Settings" aria-label="Settings">
+            <svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 4.5h7M12 4.5h2M2 11.5h2M7 11.5h7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /><circle cx="10.5" cy="4.5" r="1.7" fill="none" stroke="currentColor" stroke-width="1.6" /><circle cx="5.5" cy="11.5" r="1.7" fill="none" stroke="currentColor" stroke-width="1.6" /></svg>
+          </button>
+          <button class="icon" id="btnCollapse" title="Collapse" aria-label="Collapse" hidden>
+            <svg viewBox="0 0 16 16" width="14" height="14"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+          </button>
+        </div>
+
+        <div class="timer" id="timer">00:00:00</div>
+        <div class="sub" id="sub">&nbsp;</div>
+        <div class="bar"><span class="fill" id="barFill"></span></div>
+
+        <dl class="facts" id="facts">
+          <div><dt>Checked in</dt><dd id="factIn">–</dd></div>
+          <div><dt>Shift starts</dt><dd id="factShift">–</dd></div>
+          <div><dt>Breaks</dt><dd id="factBreak">00:00:00</dd></div>
+        </dl>
+
+        <div class="breaks" id="breaks" hidden>
+          <div class="breaks-title">Break history</div>
+          <div class="breaks-list" id="breaksList"></div>
+        </div>
+
+        <p class="notice" id="notice" hidden></p>
+        <div class="actions" id="actions"></div>
+        <div class="foot" id="foot">&nbsp;</div>
+      </div>
+    </div>
+    <script src="island.js"></script>
+  </body>
+</html>
