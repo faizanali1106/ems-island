@@ -2,7 +2,11 @@
 const fs = require('fs');
 const path = require('path');
 
+// Bump when a release should migrate existing settings.json once.
+const SETTINGS_VERSION = 2;
+
 const DEFAULTS = {
+  settingsVersion: SETTINGS_VERSION,
   visible: true,
   edge: 'right', // 'left' | 'right'
   displayId: null, // null = primary display
@@ -12,15 +16,27 @@ const DEFAULTS = {
   startOnLogin: false,
   source: 'live', // 'live' | 'mock'
   // Attendance actions the app may send to the EMS itself. Anything not set to
-  // true opens the EMS page instead, so nothing is changed without the real page.
-  // Only editable here in the settings file, on purpose.
-  directActions: { startBreak: false, endBreak: false, checkOut: false },
+  // true opens the EMS page instead. Editable only in this file, on purpose.
+  directActions: { startBreak: true, endBreak: true, checkOut: true },
 };
 
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 
+function migrate(raw) {
+  const data = raw && typeof raw === 'object' ? { ...raw } : {};
+  const from = Number.isFinite(data.settingsVersion) ? data.settingsVersion : 1;
+  if (from < 2) {
+    // Older builds left island actions off (open EMS page). Turn them on once.
+    data.directActions = { startBreak: true, endBreak: true, checkOut: true };
+  }
+  data.settingsVersion = SETTINGS_VERSION;
+  return data;
+}
+
 function sanitize(raw) {
-  const s = { ...DEFAULTS, ...(raw && typeof raw === 'object' ? raw : {}) };
+  const migrated = migrate(raw);
+  const s = { ...DEFAULTS, ...migrated };
+  s.settingsVersion = SETTINGS_VERSION;
   s.visible = s.visible !== false;
   s.edge = s.edge === 'left' ? 'left' : 'right';
   s.displayId = Number.isFinite(s.displayId) ? s.displayId : null;
@@ -29,7 +45,7 @@ function sanitize(raw) {
   s.expandOn = s.expandOn === 'click' ? 'click' : 'hover';
   s.startOnLogin = s.startOnLogin === true;
   s.source = s.source === 'mock' ? 'mock' : 'live';
-  const d = raw && typeof raw.directActions === 'object' && raw.directActions ? raw.directActions : {};
+  const d = migrated.directActions && typeof migrated.directActions === 'object' ? migrated.directActions : {};
   s.directActions = {
     startBreak: d.startBreak === true,
     endBreak: d.endBreak === true,
@@ -38,14 +54,30 @@ function sanitize(raw) {
   return s;
 }
 
+function write(file, dir, current) {
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(current, null, 2));
+  } catch (err) {
+    console.error('Could not save settings:', err.message);
+  }
+}
+
 function create(dir) {
   const file = path.join(dir, 'settings.json');
-  let current;
+  let raw = null;
+  let hadFile = false;
   try {
-    current = sanitize(JSON.parse(fs.readFileSync(file, 'utf8')));
+    raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+    hadFile = true;
   } catch {
-    current = sanitize({});
+    raw = {};
   }
+  const beforeVersion = hadFile && Number.isFinite(raw.settingsVersion) ? raw.settingsVersion : hadFile ? 1 : SETTINGS_VERSION;
+  let current = sanitize(raw);
+  // Persist migration (and first-run defaults) so the next launch keeps them.
+  if (!hadFile || beforeVersion < SETTINGS_VERSION) write(file, dir, current);
+
   return {
     file,
     get: () => current,
@@ -53,15 +85,10 @@ function create(dir) {
       // directActions can't be changed from the UI
       const { directActions, ...rest } = patch || {};
       current = sanitize({ ...current, ...rest, directActions: current.directActions });
-      try {
-        fs.mkdirSync(dir, { recursive: true });
-        fs.writeFileSync(file, JSON.stringify(current, null, 2));
-      } catch (err) {
-        console.error('Could not save settings:', err.message);
-      }
+      write(file, dir, current);
       return current;
     },
   };
 }
 
-module.exports = { create, DEFAULTS };
+module.exports = { create, DEFAULTS, SETTINGS_VERSION };

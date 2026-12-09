@@ -68,8 +68,11 @@ jobs:
             dist/*.deb
             dist/*.dmg
             dist/*.exe
+            dist/latest*.yml
+            dist/*.blockmap
 
       # Each system attaches its own files as soon as it has built them.
+      # latest*.yml + *.blockmap are required for electron-updater auto-updates.
       - name: Attach the installers to the release
         if: startsWith(github.ref, 'refs/tags/')
         shell: bash
@@ -78,6 +81,6 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           shopt -s nullglob
-          files=(dist/*.AppImage dist/*.deb dist/*.dmg dist/*.exe)
+          files=(dist/*.AppImage dist/*.deb dist/*.dmg dist/*.exe dist/latest*.yml dist/*.blockmap)
           ls -la "${files[@]}"
           gh release upload "$TAG" "${files[@]}" --clobber

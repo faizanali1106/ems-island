@@ -8,6 +8,7 @@ const settingsStore = require('./settings');
 const { LiveProvider, BASE, DASHBOARD_URL, LOGIN_URL, PARTITION } = require('./ems');
 const { MockProvider } = require('./mock');
 const { trayImage } = require('./trayIcon');
+const updater = require('./updater');
 
 // Geometry of the island window (CSS pixels). The window is always the size of
 // the expanded panel; a window shape cuts it down to the pill when collapsed,
@@ -314,12 +315,14 @@ function refreshTray() {
   const s = settings();
   const progress = clamp(workedNow() / (status.targetSeconds || 8 * 3600), 0, 1);
   const text = summary();
-  const key = [text, status.state, Math.round(progress * 20), sourceName()].join('|');
+  const upd = updater.getStatus();
+  const updKey = `${upd.state}:${upd.version || ''}:${Math.round(upd.percent || 0)}`;
+  const key = [text, status.state, Math.round(progress * 20), sourceName(), updKey].join('|');
   if (key === trayKey) return;
   trayKey = key;
 
   tray.setImage(trayImage(status.state, progress));
-  tray.setToolTip(`EMS Island: ${text}`);
+  tray.setToolTip(upd.state === 'ready' ? `EMS Island: update ${upd.version} ready` : `EMS Island: ${text}`);
   const radio = (label, checked, patch) => ({ label, type: 'radio', checked, click: () => applySettings(patch) });
   const template = [
     { label: sourceName() === 'mock' ? `${text} (demo data)` : text, enabled: false },
@@ -340,6 +343,12 @@ function refreshTray() {
     { label: 'Open EMS dashboard', click: openEms },
   ];
   if (status.state === 'signed_out') template.push({ label: 'Sign in…', click: openLogin });
+  if (upd.state === 'downloading') {
+    const pct = upd.percent != null ? ` (${Math.round(upd.percent)}%)` : '';
+    template.push({ type: 'separator' }, { label: `Downloading update${pct}…`, enabled: false });
+  } else if (upd.state === 'ready') {
+    template.push({ type: 'separator' }, { label: `Restart to update to ${upd.version}`, click: () => updater.quitAndInstall() });
+  }
   template.push({ type: 'separator' }, { label: 'Quit', click: () => app.quit() });
   tray.setContextMenu(Menu.buildFromTemplate(template));
 }
@@ -433,6 +442,12 @@ function run() {
       });
     }
     useSource();
+    updater.start({
+      onChange: () => {
+        trayKey = '';
+        refreshTray();
+      },
+    });
   });
 }
 

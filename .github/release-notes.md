@@ -12,4 +12,11 @@
 | Ubuntu or Debian | `EMS-Island-linux-amd64.deb` |
 | Any other Linux | `EMS-Island-linux-x86_64.AppImage` |
 
+### What’s new
+
+- **Auto-update** for the Windows installer and the Linux AppImage: the app checks GitHub Releases, downloads in the background, then offers **Restart to update** in the tray.
+- **Break and check-out from the island** are on by default (tap to confirm). Check-in still opens the EMS page when it needs a form there.
+
 Windows asks once before running it, because the app is not signed with a paid certificate. Install steps are in the [README](https://github.com/faizanali1106/ems-island#install). There is no macOS build yet; see [macOS: help wanted](https://github.com/faizanali1106/ems-island#macos-help-wanted).
+
+People on a build before **0.1.3** need to install this release once by hand; later updates can arrive from the tray (Windows / AppImage).

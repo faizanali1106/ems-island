@@ -100,27 +100,33 @@ When your EMS session expires the island shows **Sign in** again. Settings and *
 
 The island is careful with anything that changes your attendance.
 
-- **Check in, Start break, End break, Check out** open the EMS page so you finish the action there. The button label shows `↗` for this.
+- **Start break, End break, Check out** run from the island (tap once, then **Tap to confirm**). Set an action to `false` in the settings file if you want that button to open the EMS page instead (`↗`).
+- **Check in** always opens the EMS page. It can ask for a daily report or leave first, and that form is finished there.
 - **Check out** while the EMS has it locked (for example under the minimum hours) sends nothing and shows the EMS's own message.
 - The app never works around an EMS rule. If the EMS wants a leave request or a daily report first, you get its message and the page.
 
-Start break, End break and Check out can also be sent straight from the island. That is switched off by default and is turned on per action in the settings file:
+Settings file (also used for edge, opacity, and the rest of the tray options that the settings window covers):
 
 - Linux: `~/.config/ems-island/settings.json`
 - Windows: `%APPDATA%\ems-island\settings.json`
 - macOS: `~/Library/Application Support/ems-island/settings.json`
 
 ```json
-"directActions": { "startBreak": false, "endBreak": false, "checkOut": false }
+"directActions": { "startBreak": true, "endBreak": true, "checkOut": true }
 ```
 
-With an action set to `true` the button asks for a second tap ("Tap to confirm") and then sends the request. These direct requests have not been tried against the real EMS yet, so switch them on one at a time and watch the EMS page the first time.
+## Updates
+
+From **0.1.3** onward the Windows installer and the Linux **AppImage** check GitHub Releases for a newer build, download it in the background, then show **Restart to update** in the tray menu.
+
+- People on an older build (before auto-update) need to install **0.1.3** once by hand. After that, later releases can arrive from the tray.
+- The `.deb` package does not auto-update; use the AppImage if you want that, or install each new `.deb` yourself.
 
 ## Privacy
 
 - Your password is typed into the EMS's own login page inside the app. The app never reads it, stores it or logs it.
 - Only the EMS session cookie is kept, in the app's private browser profile inside the settings folder above.
-- The app talks to `ems.bitandbytes.net` and nothing else.
+- The app talks to `ems.bitandbytes.net` for attendance, and to GitHub Releases only to check for and download app updates.
 
 ## macOS: help wanted
 
@@ -154,6 +160,7 @@ npm run start:mock
 | --- | --- |
 | `src/main.js` | Entry point; forces X11 mode on Linux |
 | `src/app.js` | Windows, tray, settings, sign-in window |
+| `src/updater.js` | GitHub Releases auto-update (AppImage + Windows) |
 | `src/ems.js` | Reading live attendance and the gated action requests |
 | `src/mock.js` | Demo data |
 | `src/renderer/` | The island and the settings page |
@@ -174,11 +181,11 @@ This builds for the system you are on and puts the files in `dist/`.
 The workflow in `.github/workflows/release.yml` builds the Linux and Windows installers on GitHub and attaches them to a release when a version tag is pushed. Set `version` in `package.json`, commit, then:
 
 ```bash
-git tag v0.1.2
+git tag v0.1.3
 ```
 
 ```bash
-git push origin main v0.1.2
+git push origin main v0.1.3
 ```
 
-The installer file names carry no version, so the download buttons above always fetch the newest release. The text of the release page comes from `.github/release-notes.md`.
+The installer file names carry no version, so the download buttons above always fetch the newest release. The workflow also attaches `latest.yml` / `latest-linux.yml` (and blockmaps) so installed copies can auto-update. The text of the release page comes from `.github/release-notes.md`.
