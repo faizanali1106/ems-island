@@ -7,8 +7,14 @@
     <link rel="stylesheet" href="island.css" />
   </head>
   <body>
+    <aside id="nudge" class="nudge" hidden>
+      <p id="nudgeText" class="nudge-text"></p>
+    </aside>
     <div id="island" class="island state-loading">
       <div class="pill" id="pill" aria-hidden="true">
+        <button type="button" class="drag-handle pill-drag" id="pillDrag" title="Drag to move" aria-label="Drag to move">
+          <span></span><span></span><span></span>
+        </button>
         <span class="dot"></span>
         <span class="track"><span class="fill" id="pillFill"></span></span>
         <span class="pill-hours" id="pillHours">–</span>
@@ -16,6 +22,9 @@
 
       <div class="panel" id="panel">
         <div class="head">
+          <button type="button" class="drag-handle panel-drag" id="panelDrag" title="Drag to move" aria-label="Drag to move">
+            <span></span><span></span><span></span>
+          </button>
           <span class="dot"></span>
           <span class="badge" id="badge">Loading…</span>
           <span class="tag" id="demoTag" hidden>Demo</span>

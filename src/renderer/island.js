@@ -3,11 +3,14 @@
 const $ = (id) => document.getElementById(id);
 const island = $('island');
 const panel = $('panel');
+const nudge = $('nudge');
+const nudgeText = $('nudgeText');
 
 let layout = null;
 let status = { state: 'loading' };
 let expanded = false;
 let pinned = false;
+let dragging = false;
 let collapseTimer = null;
 let shapeTimer = null;
 let confirming = null;
@@ -15,6 +18,24 @@ let confirmTimer = null;
 let busy = false;
 let noticeTimer = null;
 let actionsKey = '';
+let nudgeVisible = false;
+let nudgeTimer = null;
+let nudgeHideTimer = null;
+let lastNudge = '';
+let celebratedFor = null;
+
+const NUDGES = [
+  'Time for a sip of water.',
+  'Stand up and stretch for a minute.',
+  'Take a short walk when you can.',
+  'Rest your eyes — look away from the screen.',
+  'Roll your shoulders and unclench your jaw.',
+  'Open a window for a breath of fresh air.',
+  'A quick stretch break helps more than you think.',
+  'Hydrate — your future self will thank you.',
+  'Shake out your hands and wrists.',
+  'Step away for a moment and reset.',
+];
 
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const pad2 = (n) => String(Math.floor(n)).padStart(2, '0');
@@ -80,19 +101,56 @@ function union(a, b) {
   return { x, y, width: Math.max(a.x + a.width, b.x + b.width) - x, height: Math.max(a.y + a.height, b.y + b.height) - y };
 }
 
+function nudgeBox(pill) {
+  if (!nudgeVisible || !layout) return null;
+  const w = Math.min(210, layout.panelW - layout.pillW - 16);
+  const h = Math.max(nudge.offsetHeight || 44, 44);
+  const gap = 10;
+  const x = layout.edge === 'left' ? pill.x + pill.w + gap : pill.x - gap - w;
+  const top = clamp(pill.top + (pill.h - h) / 2, layout.pad, layout.winH - h - layout.pad);
+  return { x, top, w, h };
+}
+
+function placeNudge(pill) {
+  const box = nudgeBox(pill);
+  if (!box) {
+    nudge.hidden = true;
+    return null;
+  }
+  nudge.hidden = false;
+  nudge.style.width = `${box.w}px`;
+  nudge.style.left = `${box.x}px`;
+  nudge.style.top = `${box.top}px`;
+  return box;
+}
+
 function place() {
   if (!layout) return;
   const g = geometry(expanded);
   island.style.width = `${g.w}px`;
   island.style.height = `${g.h}px`;
   island.style.top = `${g.top}px`;
+
+  const pill = geometry(false);
+  const tip = !expanded ? placeNudge(pill) : (nudge.hidden = true, null);
+
   clearTimeout(shapeTimer);
-  if (expanded) {
-    window.ems.setShape(union(shapeFor(g), shapeFor(geometry(false))));
-  } else {
-    // shrink the window shape only after the collapse animation has finished
-    shapeTimer = setTimeout(() => window.ems.setShape(shapeFor(g)), island.classList.contains('ready') ? 300 : 0);
-  }
+  const applyShape = () => {
+    let rect = shapeFor(g);
+    if (expanded) rect = union(rect, shapeFor(pill));
+    if (tip) {
+      const pad = layout.pad;
+      rect = union(rect, {
+        x: Math.max(0, tip.x - pad),
+        y: Math.max(0, tip.top - pad),
+        width: tip.w + 2 * pad,
+        height: tip.h + 2 * pad,
+      });
+    }
+    window.ems.setShape(rect);
+  };
+  if (expanded || tip || dragging || !island.classList.contains('ready')) applyShape();
+  else shapeTimer = setTimeout(applyShape, 300);
 }
 
 function setExpanded(on) {
@@ -100,8 +158,89 @@ function setExpanded(on) {
   expanded = on;
   island.classList.toggle('expanded', on);
   if (!on) resetConfirm();
+  if (on) hideNudge(true);
   place();
 }
+
+// ---- wellness reminders (collapsed chat bubbles) ----------------------------
+
+function remindersOn() {
+  return !!(layout && layout.reminders);
+}
+
+function nextNudgeDelay(first) {
+  // First tip soon after launch so it’s noticeable; later gaps depend on mode.
+  if (first) return 1000;
+  if (status.source === 'mock') return (50 + Math.random() * 70) * 1000;
+  return (12 + Math.random() * 23) * 60 * 1000;
+}
+
+function pickNudge() {
+  let text = NUDGES[Math.floor(Math.random() * NUDGES.length)];
+  if (NUDGES.length > 1) {
+    while (text === lastNudge) text = NUDGES[Math.floor(Math.random() * NUDGES.length)];
+  }
+  lastNudge = text;
+  return text;
+}
+
+function scheduleNudge(first) {
+  clearTimeout(nudgeTimer);
+  if (!remindersOn()) return;
+  nudgeTimer = setTimeout(() => showNudge(), nextNudgeDelay(!!first));
+}
+
+function hideNudge(silent) {
+  clearTimeout(nudgeHideTimer);
+  if (!nudgeVisible) {
+    nudge.hidden = true;
+    nudge.classList.remove('show', 'hide');
+    return;
+  }
+  nudgeVisible = false;
+  if (silent) {
+    nudge.hidden = true;
+    nudge.classList.remove('show', 'hide');
+    place();
+    return;
+  }
+  nudge.classList.remove('show');
+  nudge.classList.add('hide');
+  setTimeout(() => {
+    nudge.classList.remove('hide');
+    nudge.hidden = true;
+    place();
+  }, 280);
+}
+
+function showNudge() {
+  if (!remindersOn()) return;
+  // Wait until the pill is idle/collapsed so the bubble isn’t eaten by expand-on-hover.
+  if (expanded || dragging || pinned || island.matches(':hover')) {
+    clearTimeout(nudgeTimer);
+    nudgeTimer = setTimeout(() => showNudge(), 2000);
+    return;
+  }
+  nudgeText.textContent = pickNudge();
+  nudgeVisible = true;
+  nudge.classList.remove('hide');
+  nudge.hidden = false;
+  void nudge.offsetWidth;
+  nudge.classList.add('show');
+  place();
+  requestAnimationFrame(() => place());
+  clearTimeout(nudgeHideTimer);
+  nudgeHideTimer = setTimeout(() => {
+    hideNudge();
+    scheduleNudge();
+  }, 8000);
+}
+
+nudge.addEventListener('click', (e) => {
+  e.stopPropagation();
+  hideNudge();
+  scheduleNudge();
+});
 
 // ---- rendering ------------------------------------------------------------------
 
@@ -226,6 +365,17 @@ function tick() {
     foot = ago < 10 ? 'Synced just now' : ago < 90 ? `Synced ${ago}s ago` : `Synced ${Math.floor(ago / 60)} min ago`;
   } else foot = ' ';
   $('foot').textContent = foot;
+
+  // Full-screen confetti once when the day's target hours are reached.
+  if (!hasDay) {
+    celebratedFor = null;
+  } else if (worked >= target) {
+    const dayKey = s.checkInTime || 'day';
+    if (celebratedFor !== dayKey) {
+      celebratedFor = dayKey;
+      window.ems.celebrate();
+    }
+  }
 }
 
 // ---- actions ----------------------------------------------------------------------
@@ -283,18 +433,78 @@ async function onAction(def) {
   if (result && result.message) showNotice(result.message, result.ok ? 'ok' : 'err', result.ok ? 5000 : 14000);
 }
 
+// ---- drag to move along the edge ----------------------------------------------------
+
+function endDrag(e) {
+  if (!dragging) return;
+  dragging = false;
+  island.classList.remove('dragging');
+  if (e && e.currentTarget && e.currentTarget.releasePointerCapture && e.pointerId != null) {
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      /* already released */
+    }
+  }
+  window.ems.dragEnd();
+}
+
+function overDragHandle(node) {
+  return !!(node && node.closest && node.closest('.drag-handle'));
+}
+
+function expandFromHover() {
+  if (dragging || !layout || layout.expandOn !== 'hover') return;
+  setExpanded(true);
+}
+
+function bindDrag(el) {
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    clearTimeout(collapseTimer);
+    dragging = true;
+    island.classList.add('dragging');
+    el.setPointerCapture(e.pointerId);
+    window.ems.setIgnoreMouse(false);
+    window.ems.drag(e.screenY);
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    e.preventDefault();
+    window.ems.drag(e.screenY);
+  });
+  el.addEventListener('pointerup', endDrag);
+  el.addEventListener('pointercancel', endDrag);
+  // Don't let a finished drag count as "click to expand".
+  el.addEventListener('click', (e) => e.stopPropagation());
+  // Leaving the handle into the rest of the island can expand as usual.
+  el.addEventListener('mouseleave', (e) => {
+    if (dragging || pinned) return;
+    if (island.contains(e.relatedTarget) && !overDragHandle(e.relatedTarget)) expandFromHover();
+  });
+}
+bindDrag($('pillDrag'));
+bindDrag($('panelDrag'));
+
 // ---- wiring -------------------------------------------------------------------------
 
-island.addEventListener('mouseenter', () => {
+island.addEventListener('mouseenter', (e) => {
   clearTimeout(collapseTimer);
-  if (layout && layout.expandOn === 'hover') setExpanded(true);
+  if (dragging) return;
+  // Grabbing the handle must not open the panel.
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  if (overDragHandle(under) || overDragHandle(e.target)) return;
+  expandFromHover();
 });
 island.addEventListener('mouseleave', () => {
-  if (!layout || layout.expandOn !== 'hover' || pinned) return;
+  if (!layout || layout.expandOn !== 'hover' || pinned || dragging) return;
   clearTimeout(collapseTimer);
   collapseTimer = setTimeout(() => setExpanded(false), 380);
 });
-island.addEventListener('click', () => {
+island.addEventListener('click', (e) => {
+  if (dragging || overDragHandle(e.target)) return;
   if (layout && layout.expandOn === 'click' && !expanded) setExpanded(true);
 });
 $('btnCollapse').addEventListener('click', (e) => {
@@ -309,29 +519,37 @@ $('btnSettings').addEventListener('click', () => window.ems.openSettings());
 let overIsland = false;
 function setOverIsland(over) {
   if (!layout || layout.hitTest !== 'forward' || over === overIsland) return;
+  if (dragging) over = true;
   overIsland = over;
   window.ems.setIgnoreMouse(!over);
 }
-window.addEventListener('mousemove', (e) => setOverIsland(island.contains(e.target)));
-document.addEventListener('mouseleave', () => setOverIsland(false));
+window.addEventListener('mousemove', (e) => setOverIsland(dragging || island.contains(e.target) || nudge.contains(e.target)));
+document.addEventListener('mouseleave', () => {
+  if (!dragging) setOverIsland(false);
+});
 
 new ResizeObserver(() => {
   if (expanded) place();
 }).observe(panel);
 
 window.ems.onLayout((l) => {
+  const remindersChanged = !layout || layout.reminders !== l.reminders;
   layout = l;
+  document.documentElement.dataset.theme = l.theme === 'light' ? 'light' : 'dark';
   document.body.className = `edge-${l.edge}${l.expandOn === 'click' ? ' click-mode' : ''}`;
+  island.classList.toggle('dragging', dragging);
   const root = document.documentElement.style;
   root.setProperty('--pill-w', `${l.pillW}px`);
   root.setProperty('--panel-w', `${l.panelW}px`);
   root.setProperty('--margin', `${l.margin}px`);
   root.setProperty('--rest-opacity', String(l.restOpacity));
   $('btnCollapse').hidden = l.expandOn !== 'click';
-  if (expanded && !pinned && !island.matches(':hover')) {
+  if (expanded && !pinned && !dragging && !island.matches(':hover')) {
     expanded = false;
     island.classList.remove('expanded');
   }
+  if (!l.reminders) hideNudge(true);
+  else if (remindersChanged) scheduleNudge(true);
   place();
   requestAnimationFrame(() => island.classList.add('ready'));
 });

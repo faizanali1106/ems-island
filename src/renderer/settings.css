@@ -1,10 +1,26 @@
-:root {
+:root,
+html[data-theme='dark'] {
   --ink: #f3f5f8;
   --muted: #98a0ad;
   --line: rgba(255, 255, 255, 0.09);
   --surface: #0f1115;
   --raised: #181b22;
+  --well: #0b0c10;
+  --switch: #2a2e38;
   --accent: #22c7dd;
+  --accent-ink: #06141a;
+}
+
+html[data-theme='light'] {
+  --ink: #1a1424;
+  --muted: #6b6575;
+  --line: rgba(103, 52, 147, 0.14);
+  --surface: #f7f4fb;
+  --raised: #ffffff;
+  --well: #efe8f7;
+  --switch: #d9d0e6;
+  --accent: #673493;
+  --accent-ink: #ffffff;
 }
 
 * {
@@ -85,13 +101,13 @@ output {
   display: inline-flex;
   padding: 3px;
   border-radius: 10px;
-  background: #0b0c10;
+  background: var(--well);
   border: 1px solid var(--line);
 }
 .seg button {
-  min-width: 68px;
+  min-width: 56px;
   height: 28px;
-  padding: 0 12px;
+  padding: 0 10px;
   border: 0;
   border-radius: 7px;
   background: transparent;
@@ -102,7 +118,7 @@ output {
 }
 .seg button[aria-pressed='true'] {
   background: var(--accent);
-  color: #06141a;
+  color: var(--accent-ink);
 }
 .seg button:disabled {
   cursor: not-allowed;
@@ -115,7 +131,7 @@ select {
   padding: 0 8px;
   border-radius: 9px;
   border: 1px solid var(--line);
-  background: #0b0c10;
+  background: var(--well);
   color: var(--ink);
   font: inherit;
 }
@@ -131,7 +147,7 @@ input[type='range'] {
   height: 24px;
   margin: 0;
   border-radius: 12px;
-  background: #2a2e38;
+  background: var(--switch);
   position: relative;
   cursor: pointer;
   transition: background 0.15s;

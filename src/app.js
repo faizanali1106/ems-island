@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, Tray, Menu, ipcMain, screen, session } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, screen, session, nativeTheme } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -35,15 +35,30 @@ let island = null;
 let settingsWin = null;
 let loginWin = null;
 let emsWin = null;
+let confettiWin = null;
 let tray = null;
 let provider = null;
 let status = { source: 'live', state: 'loading' };
 let layout = null;
 let trayKey = '';
+// While dragging the island, follow the pointer without writing settings every move.
+let livePosition = null;
 
 const settings = () => store.get();
 const sourceName = () => (process.env.EMS_ISLAND_SOURCE === 'mock' ? 'mock' : settings().source);
 const emsSession = () => session.fromPartition(PARTITION);
+const edgePosition = () => (livePosition != null ? livePosition : settings().position);
+
+function resolvedTheme() {
+  const pref = settings().theme;
+  if (pref === 'light') return 'light';
+  if (pref === 'dark') return 'dark';
+  return nativeTheme.shouldUseDarkColors ? 'dark' : 'light';
+}
+
+function settingsChrome() {
+  return resolvedTheme() === 'light' ? '#f7f4fb' : '#0f1115';
+}
 
 // ---- island window --------------------------------------------------------
 
@@ -52,12 +67,18 @@ function targetDisplay() {
   return screen.getAllDisplays().find((d) => d.id === id) || screen.getPrimaryDisplay();
 }
 
+function positionFromScreenY(screenY) {
+  const wa = targetDisplay().workArea;
+  if (!(wa.height > 0)) return 0.5;
+  return clamp((Number(screenY) - wa.y) / wa.height, 0, 1);
+}
+
 function placeIsland() {
   if (!island || island.isDestroyed()) return;
   const s = settings();
   const wa = targetDisplay().workArea;
   const half = L.pillH / 2 + 8;
-  const centerY = clamp(wa.y + s.position * wa.height, wa.y + half, wa.y + wa.height - half);
+  const centerY = clamp(wa.y + edgePosition() * wa.height, wa.y + half, wa.y + wa.height - half);
   const x = s.edge === 'left' ? wa.x : wa.x + wa.width - L.winW;
   const y = clamp(Math.round(centerY - L.winH / 2), wa.y, Math.max(wa.y, wa.y + wa.height - L.winH));
   const winH = Math.min(L.winH, wa.height);
@@ -70,6 +91,8 @@ function placeIsland() {
     anchorY: Math.round(centerY - y),
     restOpacity: s.opacity,
     expandOn: s.expandOn,
+    theme: resolvedTheme(),
+    reminders: s.reminders !== false,
     hitTest: USE_SHAPE ? 'shape' : 'forward',
   };
   // Until the page reports its own shape, only the pill area takes the mouse.
@@ -220,7 +243,12 @@ function displayList() {
   }));
 }
 
-const settingsPayload = () => ({ settings: settings(), displays: displayList(), sourceLocked: process.env.EMS_ISLAND_SOURCE === 'mock' });
+const settingsPayload = () => ({
+  settings: settings(),
+  displays: displayList(),
+  sourceLocked: process.env.EMS_ISLAND_SOURCE === 'mock',
+  resolvedTheme: resolvedTheme(),
+});
 
 function applySettings(patch) {
   const before = settings();
@@ -231,6 +259,7 @@ function applySettings(patch) {
     if (after.visible && !island.isVisible()) island.showInactive();
     if (!after.visible && island.isVisible()) island.hide();
   }
+  if (settingsWin && !settingsWin.isDestroyed()) settingsWin.setBackgroundColor(settingsChrome());
   placeIsland();
   trayKey = '';
   refreshTray();
@@ -264,19 +293,57 @@ function openSettings() {
   if (settingsWin && !settingsWin.isDestroyed()) return settingsWin.focus();
   settingsWin = new BrowserWindow({
     width: 400,
-    height: 640,
+    height: 720,
     useContentSize: true,
     resizable: false,
     maximizable: false,
     autoHideMenuBar: true,
     title: 'EMS Island settings',
-    backgroundColor: '#0f1115',
+    backgroundColor: settingsChrome(),
     webPreferences,
   });
   settingsWin.loadFile(path.join(__dirname, 'renderer', 'settings.html'));
   settingsWin.on('closed', () => {
     settingsWin = null;
   });
+}
+
+// Full-screen confetti when the day's hour target is reached (click-through overlay).
+function openConfetti() {
+  if (confettiWin && !confettiWin.isDestroyed()) return;
+  const bounds = targetDisplay().bounds;
+  confettiWin = new BrowserWindow({
+    x: bounds.x,
+    y: bounds.y,
+    width: bounds.width,
+    height: bounds.height,
+    show: false,
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    hasShadow: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    focusable: false,
+    title: 'EMS Island',
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  confettiWin.setIgnoreMouseEvents(true);
+  confettiWin.setAlwaysOnTop(true, 'screen-saver');
+  confettiWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  confettiWin.loadFile(path.join(__dirname, 'renderer', 'confetti.html'));
+  confettiWin.once('ready-to-show', () => confettiWin.showInactive());
+  confettiWin.on('closed', () => {
+    confettiWin = null;
+  });
+  setTimeout(() => {
+    if (confettiWin && !confettiWin.isDestroyed()) confettiWin.close();
+  }, 5200);
 }
 
 // ---- tray -------------------------------------------------------------------
@@ -377,6 +444,21 @@ function registerIpc() {
   ipcMain.on('island:refresh', () => provider && provider.refresh());
   ipcMain.on('island:open-dashboard', openEms);
   ipcMain.on('island:open-settings', openSettings);
+  ipcMain.on('island:celebrate', (e) => {
+    if (!island || e.sender !== island.webContents) return;
+    openConfetti();
+  });
+  ipcMain.on('island:drag', (e, screenY) => {
+    if (!island || e.sender !== island.webContents) return;
+    livePosition = positionFromScreenY(screenY);
+    placeIsland();
+  });
+  ipcMain.on('island:drag-end', (e) => {
+    if (!island || e.sender !== island.webContents) return;
+    const position = edgePosition();
+    livePosition = null;
+    applySettings({ position });
+  });
   ipcMain.handle('settings:get', () => settingsPayload());
   ipcMain.handle('settings:set', (_e, patch) => applySettings(patch));
 }
@@ -442,6 +524,13 @@ function run() {
       });
     }
     useSource();
+    nativeTheme.on('updated', () => {
+      if (settings().theme === 'system') {
+        if (settingsWin && !settingsWin.isDestroyed()) settingsWin.setBackgroundColor(settingsChrome());
+        placeIsland();
+        if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send('settings:changed', settingsPayload());
+      }
+    });
     updater.start({
       onChange: () => {
         trayKey = '';

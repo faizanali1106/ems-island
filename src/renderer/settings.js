@@ -3,7 +3,12 @@
 const $ = (id) => document.getElementById(id);
 const save = (patch) => window.ems.setSettings(patch).then(show);
 
-function show({ settings, displays, sourceLocked }) {
+function applyTheme(resolved) {
+  document.documentElement.dataset.theme = resolved === 'light' ? 'light' : 'dark';
+}
+
+function show({ settings, displays, sourceLocked, resolvedTheme }) {
+  applyTheme(resolvedTheme || (settings.theme === 'light' ? 'light' : 'dark'));
   const shown = { ...settings, source: sourceLocked ? 'mock' : settings.source };
   for (const seg of document.querySelectorAll('.seg')) {
     for (const btn of seg.querySelectorAll('button')) {
@@ -26,6 +31,7 @@ function show({ settings, displays, sourceLocked }) {
   $('opacityOut').textContent = `${Math.round(settings.opacity * 100)}%`;
   $('startOnLogin').checked = settings.startOnLogin;
   $('visible').checked = settings.visible;
+  $('reminders').checked = settings.reminders !== false;
   $('sourceHint').textContent = sourceLocked
     ? 'Started in demo mode, so the data source is fixed until the app restarts.'
     : settings.source === 'mock'
@@ -44,6 +50,7 @@ $('position').addEventListener('input', (e) => save({ position: Number(e.target.
 $('opacity').addEventListener('input', (e) => save({ opacity: Number(e.target.value) / 100 }));
 $('startOnLogin').addEventListener('change', (e) => save({ startOnLogin: e.target.checked }));
 $('visible').addEventListener('change', (e) => save({ visible: e.target.checked }));
+$('reminders').addEventListener('change', (e) => save({ reminders: e.target.checked }));
 
 window.ems.onSettings(show);
 window.ems.getSettings().then(show);

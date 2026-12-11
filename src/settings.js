@@ -15,6 +15,8 @@ const DEFAULTS = {
   expandOn: 'hover', // 'hover' | 'click'
   startOnLogin: false,
   source: 'live', // 'live' | 'mock'
+  theme: 'dark', // 'dark' | 'light' | 'system'
+  reminders: true, // wellness nudges while the island is collapsed
   // Attendance actions the app may send to the EMS itself. Anything not set to
   // true opens the EMS page instead. Editable only in this file, on purpose.
   directActions: { startBreak: true, endBreak: true, checkOut: true },
@@ -45,6 +47,8 @@ function sanitize(raw) {
   s.expandOn = s.expandOn === 'click' ? 'click' : 'hover';
   s.startOnLogin = s.startOnLogin === true;
   s.source = s.source === 'mock' ? 'mock' : 'live';
+  s.theme = s.theme === 'light' || s.theme === 'system' ? s.theme : 'dark';
+  s.reminders = s.reminders !== false;
   const d = migrated.directActions && typeof migrated.directActions === 'object' ? migrated.directActions : {};
   s.directActions = {
     startBreak: d.startBreak === true,

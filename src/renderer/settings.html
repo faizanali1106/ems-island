@@ -35,12 +35,25 @@
 
       <section>
         <div class="row">
+          <span class="label">Appearance</span>
+          <div class="seg" data-key="theme">
+            <button type="button" data-value="dark">Dark</button>
+            <button type="button" data-value="light">Light</button>
+            <button type="button" data-value="system">System</button>
+          </div>
+        </div>
+        <div class="row">
           <span class="label">Expand on</span>
           <div class="seg" data-key="expandOn">
             <button type="button" data-value="hover">Hover</button>
             <button type="button" data-value="click">Click</button>
           </div>
         </div>
+        <div class="row">
+          <label class="label" for="reminders">Wellness reminders</label>
+          <input id="reminders" type="checkbox" class="switch" />
+        </div>
+        <p class="hint">Occasional tips while the island is collapsed (water, stretch, walk).</p>
         <div class="row">
           <label class="label" for="startOnLogin">Start on login</label>
           <input id="startOnLogin" type="checkbox" class="switch" />

@@ -14,9 +14,11 @@
 
 ### What’s new
 
-- **Auto-update** for the Windows installer and the Linux AppImage: the app checks GitHub Releases, downloads in the background, then offers **Restart to update** in the tray.
-- **Break and check-out from the island** are on by default (tap to confirm). Check-in still opens the EMS page when it needs a form there.
+- **Drag handle** to slide the island up and down the screen edge.
+- **Dark / Light / System** appearance (light mode accent `#673493`).
+- **Wellness reminders** while collapsed — chat-style tips (water, stretch, walk); off switch in Settings.
+- **Confetti** across the screen when the day’s hour target is reached.
 
 Windows asks once before running it, because the app is not signed with a paid certificate. Install steps are in the [README](https://github.com/faizanali1106/ems-island#install). There is no macOS build yet; see [macOS: help wanted](https://github.com/faizanali1106/ems-island#macos-help-wanted).
 
-People on a build before **0.1.3** need to install this release once by hand; later updates can arrive from the tray (Windows / AppImage).
+If you’re on **0.1.3+** (Windows or AppImage), the tray can offer **Restart to update**. Older builds need a one-time reinstall from the links above.

@@ -181,11 +181,11 @@ This builds for the system you are on and puts the files in `dist/`.
 The workflow in `.github/workflows/release.yml` builds the Linux and Windows installers on GitHub and attaches them to a release when a version tag is pushed. Set `version` in `package.json`, commit, then:
 
 ```bash
-git tag v0.1.3
+git tag v0.1.4
 ```
 
 ```bash
-git push origin main v0.1.3
+git push origin main v0.1.4
 ```
 
 The installer file names carry no version, so the download buttons above always fetch the newest release. The workflow also attaches `latest.yml` / `latest-linux.yml` (and blockmaps) so installed copies can auto-update. The text of the release page comes from `.github/release-notes.md`.

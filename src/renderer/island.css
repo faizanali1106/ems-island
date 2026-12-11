@@ -1,4 +1,5 @@
-:root {
+:root,
+html[data-theme='dark'] {
   --pill-w: 40px;
   --panel-w: 296px;
   --margin: 6px;
@@ -9,6 +10,24 @@
   --line: rgba(255, 255, 255, 0.09);
   --surface: #0c0d11;
   --raised: #171920;
+  --shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --nudge-bg: #171920;
+  --nudge-ink: #f3f5f8;
+  --btn-hover: #20232c;
+  --accent-ink: #06141a;
+}
+
+html[data-theme='light'] {
+  --ink: #1a1424;
+  --muted: #6b6575;
+  --line: rgba(103, 52, 147, 0.14);
+  --surface: #f7f4fb;
+  --raised: #efe8f7;
+  --shadow: 0 2px 10px rgba(103, 52, 147, 0.16);
+  --nudge-bg: #ffffff;
+  --nudge-ink: #1a1424;
+  --btn-hover: #e6dcf2;
+  --accent-ink: #ffffff;
 }
 
 * {
@@ -42,7 +61,7 @@ body {
   border-radius: 20px;
   background: var(--surface);
   border: 1px solid var(--line);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--shadow);
   overflow: hidden;
   opacity: var(--rest-opacity);
   cursor: default;
@@ -75,6 +94,22 @@ body.edge-left .island {
 }
 .state-error {
   --accent: #ff6b6b;
+}
+
+html[data-theme='light'] .state-working,
+html[data-theme='light'] .state-out,
+html[data-theme='light'] .state-signed_out,
+html[data-theme='light'] .state-loading {
+  --accent: #673493;
+}
+html[data-theme='light'] .state-break {
+  --accent: #c47a14;
+}
+html[data-theme='light'] .state-done {
+  --accent: #1f9a66;
+}
+html[data-theme='light'] .state-error {
+  --accent: #d64545;
 }
 
 .dot {
@@ -112,8 +147,8 @@ body.edge-left .island {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 9px;
-  padding: 13px 0 11px;
+  gap: 7px;
+  padding: 8px 0 11px;
   transition: opacity 0.14s;
 }
 body.edge-right .pill {
@@ -128,6 +163,64 @@ body.edge-left .pill {
 }
 .click-mode .island:not(.expanded) {
   cursor: pointer;
+}
+.island.dragging {
+  opacity: 1;
+  cursor: grabbing;
+}
+.island.dragging.ready {
+  transition: none;
+}
+.island.dragging .pill,
+.island.dragging .panel {
+  pointer-events: auto;
+}
+
+.drag-handle {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+}
+.drag-handle span {
+  display: block;
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0.55;
+}
+.drag-handle:hover,
+.island.dragging .drag-handle {
+  color: var(--ink);
+}
+.drag-handle:hover span,
+.island.dragging .drag-handle span {
+  opacity: 0.9;
+}
+.island.dragging .drag-handle {
+  cursor: grabbing;
+}
+.pill-drag {
+  width: 28px;
+  height: 16px;
+}
+.panel-drag {
+  width: 18px;
+  height: 24px;
+  margin-right: -2px;
+  border-radius: 7px;
+}
+.panel-drag:hover {
+  background: var(--raised);
 }
 
 .track {
@@ -341,12 +434,12 @@ body.edge-left .panel {
   transition: background 0.12s, opacity 0.12s;
 }
 .btn:hover {
-  background: #20232c;
+  background: var(--btn-hover);
 }
 .btn.primary {
   border-color: transparent;
   background: var(--accent);
-  color: #06141a;
+  color: var(--accent-ink);
 }
 .btn.primary:hover {
   background: color-mix(in srgb, var(--accent) 86%, white);
@@ -370,6 +463,61 @@ body.edge-left .panel {
   color: var(--muted);
 }
 
+/* ---- wellness nudge (collapsed only) ---- */
+
+.nudge {
+  position: absolute;
+  z-index: 5;
+  box-sizing: border-box;
+  max-width: 210px;
+  padding: 10px 12px;
+  background: var(--nudge-bg);
+  color: var(--nudge-ink);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  font-size: 12.5px;
+  line-height: 1.35;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(6px) scale(0.96);
+  pointer-events: none;
+}
+body.edge-right .nudge {
+  border-radius: 16px 16px 4px 16px;
+}
+body.edge-left .nudge {
+  border-radius: 16px 16px 16px 4px;
+}
+.nudge.show {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+  animation: nudge-in 0.42s var(--ease) both;
+}
+.nudge.hide {
+  animation: nudge-out 0.28s ease forwards;
+}
+.nudge-text {
+  margin: 0;
+}
+
+@keyframes nudge-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes nudge-out {
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.96);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .island.ready,
   .panel,
@@ -378,6 +526,10 @@ body.edge-left .panel {
     transition: none !important;
   }
   .dot {
+    animation: none !important;
+  }
+  .nudge.show,
+  .nudge.hide {
     animation: none !important;
   }
 }
